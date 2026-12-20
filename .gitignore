@@ -1,0 +1,13 @@
+# 构建产物（由 GitHub Actions 发布到 Release，不入库）
+/FTPServer.exe
+/FTPServer-raw.exe
+*.syso
+*.syso.bin
+
+# 本机运行时生成的配置与日志
+/ftpserver.json
+/ftpdebug.log
+*.log
+
+# 其他临时文件
+*.tmp

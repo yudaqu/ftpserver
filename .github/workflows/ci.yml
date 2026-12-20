@@ -1,0 +1,146 @@
+name: CI & Release
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  BINARY_NAME: FTPServer.exe
+
+jobs:
+  # 每次 push / PR 都执行：格式检查、静态检查、单元测试
+  check:
+    name: Check & Test (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Check formatting (gofmt)
+        shell: bash
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::以下文件未通过 gofmt 格式化，请先在本地执行 gofmt -w . 再提交："
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Static analysis (go vet)
+        run: go vet ./...
+
+      - name: Unit tests
+        run: go test ./... -count=1 -v -timeout=300s
+
+  # 仅当推送 v 开头的 tag 时执行：先通过上面的检查，再构建 Windows exe 并发布 Release
+  release:
+    name: Build Windows exe & Release
+    needs: check
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install rsrc
+        shell: bash
+        run: |
+          set -euo pipefail
+          go install github.com/akavel/rsrc@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          "$(go env GOPATH)/bin/rsrc" -h | head -2
+
+      - name: Install UPX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $version = '5.3.1'
+          $url = "https://github.com/upx/upx/releases/download/v$version/upx-$version-win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP 'upx.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'upx'
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $upxDir = Get-ChildItem -Path $dir -Directory | Select-Object -First 1
+          if (-not $upxDir) { $upxDir = Get-Item $dir }
+          Add-Content -Path $env:GITHUB_PATH -Value $upxDir.FullName
+          & (Join-Path $upxDir.FullName 'upx.exe') --version
+
+      - name: Build Windows executables
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 1) 生成资源：管理员权限清单 + 多尺寸图标（资源管理器/任务管理器图标来自这里）
+          rsrc -manifest admin.manifest -ico icon.ico -o rsrc_windows_amd64.syso
+          # 2) 无控制台窗口（-H=windowsgui）、带管理员清单、去掉符号表/调试信息
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -H=windowsgui" -o FTPServer-raw.exe .
+          rm -f rsrc_windows_amd64.syso
+          # 3) UPX LZMA 压缩减小体积；压缩失败则回退为未压缩版本，保证发布可用
+          if upx -9 --lzma -o "$BINARY_NAME" FTPServer-raw.exe; then
+            echo "UPX 压缩完成"
+          else
+            echo "::warning::UPX 压缩失败，发布未压缩的可执行文件"
+            cp FTPServer-raw.exe "$BINARY_NAME"
+          fi
+          rm -f FTPServer-raw.exe
+          test -s "$BINARY_NAME"
+          ls -lh "$BINARY_NAME"
+
+      - name: Generate checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum "$BINARY_NAME" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: FTPServer-${{ github.ref_name }}-windows-amd64
+          path: |
+            FTPServer.exe
+            SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: FTPServer ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            FTPServer.exe
+            SHA256SUMS.txt
