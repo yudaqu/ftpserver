@@ -41,6 +41,12 @@ jobs:
       - name: Check formatting (gofmt)
         shell: bash
         run: |
+          set -euo pipefail
+          # 兜底：工作区若因 Git 配置被转成 CRLF，先统一为 LF 再检查，避免行尾误报
+          if git ls-files --eol '*.go' | grep -q 'w/crlf'; then
+            echo "::warning::检测到 CRLF 行尾，已转为 LF 后再做 gofmt 检查"
+            git ls-files -z '*.go' | xargs -0 sed -i 's/\r$//'
+          fi
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then
             echo "::error::以下文件未通过 gofmt 格式化，请先在本地执行 gofmt -w . 再提交："

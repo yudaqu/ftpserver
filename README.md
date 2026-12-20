@@ -139,6 +139,8 @@ git push origin v1.0.0
 ```
 .
 ├── .github/workflows/ci.yml   # CI 检查 + tag 自动发布工作流
+├── .gitattributes             # 统一行尾为 LF（避免 Windows runner 上 gofmt 误报）
+├── .gitignore                 # 忽略本机构建产物与运行时配置
 ├── admin.manifest             # 管理员权限与 Windows 兼容性清单
 ├── build.cmd                  # Windows 一键构建脚本
 ├── config.go                  # 配置结构与 ftpserver.json 读写
