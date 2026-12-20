@@ -71,7 +71,7 @@
 
 ### 环境要求
 
-- Go **1.26+**（以 `go.mod` 为准）
+- Go **1.27.4+**（以 `go.mod` 为准）
 - [rsrc](https://github.com/akavel/rsrc)：把管理员清单与多尺寸图标嵌入 exe
   ```sh
   go install github.com/akavel/rsrc@latest
@@ -155,6 +155,7 @@ git push origin v1.0.0
 ├── main.go                    # 程序入口与主题配置
 ├── model.go                   # 界面状态与业务逻辑
 ├── view.go                    # Viva 界面布局与控件
+├── version.go                 # 版本号、作者、构建日期与 Viva/Go 版本标题
 └── windowstyle_windows.go     # 固定窗口大小（去最大化、禁止缩放）
 ```
 

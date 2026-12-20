@@ -109,8 +109,12 @@ jobs:
           set -euo pipefail
           # 1) 生成资源：管理员权限清单 + 多尺寸图标（资源管理器/任务管理器图标来自这里）
           rsrc -manifest admin.manifest -ico icon.ico -o rsrc_windows_amd64.syso
-          # 2) 无控制台窗口（-H=windowsgui）、带管理员清单、去掉符号表/调试信息
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -H=windowsgui" -o FTPServer-raw.exe .
+          # 2) 无控制台窗口（-H=windowsgui）、带管理员清单、去掉符号表/调试信息；
+          #    注入构建日期（窗口标题栏显示）
+          BUILD_DATE="$(date +%F)"
+          GOOS=windows GOARCH=amd64 go build -trimpath \
+            -ldflags="-s -w -H=windowsgui -X main.buildDate=${BUILD_DATE}" \
+            -o FTPServer-raw.exe .
           rm -f rsrc_windows_amd64.syso
           # 3) UPX LZMA 压缩减小体积；压缩失败则回退为未压缩版本，保证发布可用
           if upx -9 --lzma -o "$BINARY_NAME" FTPServer-raw.exe; then

@@ -9,8 +9,6 @@ import (
 	"github.com/vivaui/viva/ui"
 )
 
-const appTitle = "Go FTP 服务器"
-
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -36,7 +34,7 @@ func run() error {
 	m := newModel(inv)
 
 	config := app.Config{
-		Title:       appTitle,
+		Title:       appWindowTitle(),
 		Icon:        appWindowIcon(),
 		Width:       740,
 		Height:      580,

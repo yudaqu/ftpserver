@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"time"
 	"unsafe"
 
@@ -55,7 +56,8 @@ func lockWindowSize() {
 	}
 }
 
-// findOwnWindow 返回当前进程下标题为 appTitle 的可见顶层窗口。
+// findOwnWindow 返回当前进程下标题以 appTitle 开头的可见顶层窗口。
+// 窗口标题栏包含作者/版本/日期等后缀，因此用前缀匹配，并留足标题缓冲区。
 func findOwnWindow() windows.HWND {
 	pid := windows.GetCurrentProcessId()
 	var found windows.HWND
@@ -68,9 +70,9 @@ func findOwnWindow() windows.HWND {
 		if visible, _, _ := procIsWindowVisible.Call(uintptr(hwnd)); visible == 0 {
 			return 1
 		}
-		var buf [64]uint16
+		var buf [512]uint16
 		n, _, _ := procGetWindowTextW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
-		if n > 0 && windows.UTF16ToString(buf[:n]) == appTitle {
+		if n > 0 && strings.HasPrefix(windows.UTF16ToString(buf[:n]), appTitle) {
 			found = hwnd
 			return 0
 		}

@@ -9,7 +9,9 @@ if errorlevel 1 goto :err
 
 echo [2/4] 编译...
 set GOFLAGS=
-go build -trimpath -ldflags="-s -w -H=windowsgui" -o FTPServer-raw.exe .
+for /f %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd"') do set "BUILD_DATE=%%d"
+if not defined BUILD_DATE set "BUILD_DATE=%DATE%"
+go build -trimpath -ldflags="-s -w -H=windowsgui -X main.buildDate=%BUILD_DATE%" -o FTPServer-raw.exe .
 if errorlevel 1 goto :cleanerr
 
 echo [3/4] UPX 压缩...
